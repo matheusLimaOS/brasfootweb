@@ -17,7 +17,7 @@ enum PlayerPosition {
 model Team {
   id        String   @id @default(cuid())
   name      String
-  shortName String
+  shortName String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -53,10 +53,223 @@ model Match {
   homeGoals   Int
   awayGoals   Int
   rngSeed     Int
+  engineVersion String?
+  simulationInput Json?
   simulatedAt DateTime @default(now())
 
   @@index([homeTeamId])
   @@index([awayTeamId])
   @@index([simulatedAt])
+  @@index([simulatedAt, id])
   @@map("matches")
+}
+
+// Sprint 2: each career owns independent copies of clubs, players and fixtures.
+model Career {
+  id                String   @id @default(cuid())
+  name              String
+  managerName       String
+  managedSourceId   String
+  accessTokenHash   String
+  season            Int      @default(1)
+  nextRound         Int      @default(1)
+  totalRounds       Int
+  leagueRounds      Int
+  cupEnabled        Boolean @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  liveMatch         Json?
+  teams             CareerTeam[]
+  fixtures          CareerFixture[]
+  offers            TransferOffer[]
+  seasons           CareerSeason[]
+  rosterEvents      CareerRosterEvent[]
+
+  @@map("careers")
+}
+
+model CareerTeam {
+  id           String @id @default(cuid())
+  careerId     String
+  career       Career @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  sourceTeamId String
+  name         String
+  shortName    String
+  balance      Int @default(8000000)
+  ledger       FinanceEntry[]
+  trainingPlan TrainingPlan @default(BALANCED)
+  development  DevelopmentReport[]
+  players      CareerPlayer[]
+  homeFixtures CareerFixture[] @relation("CareerHome")
+  awayFixtures CareerFixture[] @relation("CareerAway")
+
+  @@unique([careerId, id])
+  @@unique([careerId, sourceTeamId])
+  @@unique([careerId, shortName])
+  @@map("career_teams")
+}
+
+model CareerPlayer {
+  id           String         @id @default(cuid())
+  careerId     String
+  teamId       String
+  team         CareerTeam     @relation(fields: [careerId, teamId], references: [careerId, id], onDelete: Cascade)
+  sourcePlayerId String
+  name         String
+  position     PlayerPosition
+  attack       Int
+  creativity   Int
+  defense      Int
+  age          Int
+  marketValue  Int
+  salary       Int
+  contractUntil Int
+  listed       Boolean @default(false)
+  fitness      Int @default(100)
+  potential    Int
+  developmentXp Int @default(0)
+  injuryRounds Int @default(0)
+  retirementPlanned Boolean @default(false)
+  disciplineYellows Int @default(0)
+  suspensionMatches Int @default(0)
+  joinedSeason Int @default(1)
+  departedSeason Int?
+  departureReason String?
+
+  @@index([careerId, teamId])
+  @@index([careerId, teamId, departedSeason])
+  @@unique([careerId, sourcePlayerId])
+  @@map("career_players")
+}
+
+model CareerFixture {
+  id             String     @id @default(cuid())
+  careerId       String
+  career         Career     @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  round          Int
+  season         Int @default(1)
+  competition    String @default("LEAGUE")
+  winnerTeamId   String?
+  homePenalties  Int?
+  awayPenalties  Int?
+  homeTeamId     String
+  awayTeamId     String
+  homeTeam       CareerTeam @relation("CareerHome", fields: [careerId, homeTeamId], references: [careerId, id], onDelete: Cascade)
+  awayTeam       CareerTeam @relation("CareerAway", fields: [careerId, awayTeamId], references: [careerId, id], onDelete: Cascade)
+  homeGoals      Int?
+  awayGoals      Int?
+  rngSeed        Int?
+  engineVersion  String?
+  simulationInput Json?
+  matchReport    Json?
+  playedAt       DateTime?
+
+  @@unique([careerId, season, competition, homeTeamId, awayTeamId], map: "career_fixtures_season_competition_pair_key")
+  @@index([careerId, season, round], map: "career_fixtures_season_round_idx")
+  @@index([careerId, round])
+  @@index([careerId, awayTeamId])
+  @@map("career_fixtures")
+}
+
+
+// Sprint 4: amounts are integer BRL (no floating-point money).
+enum FinanceKind {
+  OPENING
+  PURCHASE
+  SALE
+  WAGES
+  GATE
+  PRIZE
+  CONTRACT
+}
+model FinanceEntry {
+  id String @id @default(cuid())
+  careerId String
+  teamId String
+  team CareerTeam @relation(fields: [careerId, teamId], references: [careerId, id], onDelete: Cascade)
+  season Int
+  round Int
+  kind FinanceKind
+  amount Int
+  description String
+  createdAt DateTime @default(now())
+  @@index([careerId, teamId, createdAt])
+  @@map("finance_entries")
+}
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+}
+model TransferOffer {
+  id String @id @default(cuid())
+  careerId String
+  career Career @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  playerId String
+  playerName String
+  buyerTeamId String
+  amount Int
+  season Int
+  round Int
+  status OfferStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  @@index([careerId, status])
+  @@map("transfer_offers")
+}
+
+
+enum TrainingPlan {
+  BALANCED
+  REST
+  ATTACK
+  TECHNIQUE
+  DEFENSE
+}
+model DevelopmentReport {
+  id String @id @default(cuid())
+  careerId String
+  teamId String
+  team CareerTeam @relation(fields: [careerId, teamId], references: [careerId, id], onDelete: Cascade)
+  playerId String
+  playerName String
+  season Int
+  round Int
+  plan TrainingPlan
+  played Boolean
+  fitnessBefore Int
+  fitnessAfter Int
+  injuryBefore Int
+  injuryAfter Int
+  attackDelta Int
+  creativityDelta Int
+  defenseDelta Int
+  ageDelta Int
+  @@unique([careerId, season, round, playerId])
+  @@index([careerId, teamId, season, round])
+  @@map("development_reports")
+}
+
+model CareerSeason {
+  careerId String
+  career Career @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  season Int
+  summary Json
+  completedAt DateTime @default(now())
+  @@id([careerId, season])
+  @@map("career_seasons")
+}
+model CareerRosterEvent {
+  id String @id @default(cuid())
+  careerId String
+  career Career @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  teamId String
+  playerId String
+  playerName String
+  season Int
+  type String
+  description String
+  createdAt DateTime @default(now())
+  @@index([careerId, season, teamId])
+  @@map("career_roster_events")
 }

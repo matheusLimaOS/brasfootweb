@@ -19,6 +19,10 @@ export function ClubDetailPage() {
 
   useEffect(() => {
     if (!teamId) return;
+    setLoading(true);
+    setError(null);
+    setTeam(null);
+    setPlayers([]);
     let cancelled = false;
     (async () => {
       try {
@@ -40,16 +44,16 @@ export function ClubDetailPage() {
   }, [teamId]);
 
   if (!teamId) {
-    return <p className="text-slate-400">Clube inválido.</p>;
+    return <p className="text-slate-600">Clube inválido.</p>;
   }
 
-  if (loading) {
-    return <p className="text-slate-400">Carregando elenco…</p>;
+  if (loading || (team && team.id !== teamId)) {
+    return <p className="text-slate-600">Carregando elenco…</p>;
   }
 
   if (error || !team) {
     return (
-      <div className="rounded-md border border-red-900 bg-red-950/40 p-4 text-red-200">
+      <div className="rounded-sm border border-red-900 bg-red-50/40 p-4 text-red-800">
         {error ?? "Clube não encontrado."}
       </div>
     );
@@ -59,52 +63,52 @@ export function ClubDetailPage() {
     <div className="space-y-4">
       <Link
         to="/"
-        className="text-sm text-emerald-400 hover:text-emerald-300"
+        className="text-sm text-green-800 hover:text-green-700"
       >
         ← Voltar aos clubes
       </Link>
       <div>
-        <h2 className="text-xl font-semibold text-white">{team.name}</h2>
-        <p className="text-sm text-slate-400">
+        <h2 className="text-xl font-semibold text-green-950">{team.name}</h2>
+        <p className="text-sm text-slate-600">
           Sigla {team.shortName} · {team._count.players} jogadores fictícios ·
           Atributos ATA / CRI / DEF (1–99).
         </p>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-slate-800">
-        <table className="min-w-full divide-y divide-slate-800 text-sm">
-          <thead className="bg-slate-900/80">
+      <div className="overflow-x-auto rounded-sm border border-gray-300">
+        <table className="min-w-full divide-y divide-gray-200 text-sm">
+          <thead className="bg-white/80">
             <tr>
-              <th className="px-3 py-2 text-left font-medium text-slate-300">
+              <th className="px-3 py-2 text-left font-medium text-slate-700">
                 Jogador
               </th>
-              <th className="px-3 py-2 text-left font-medium text-slate-300">
+              <th className="px-3 py-2 text-left font-medium text-slate-700">
                 Posição
               </th>
-              <th className="px-3 py-2 text-right font-medium text-slate-300">
+              <th className="px-3 py-2 text-right font-medium text-slate-700">
                 ATA
               </th>
-              <th className="px-3 py-2 text-right font-medium text-slate-300">
+              <th className="px-3 py-2 text-right font-medium text-slate-700">
                 CRI
               </th>
-              <th className="px-3 py-2 text-right font-medium text-slate-300">
+              <th className="px-3 py-2 text-right font-medium text-slate-700">
                 DEF
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800 bg-slate-950/40">
+          <tbody className="divide-y divide-gray-200 bg-white/40">
             {players.map((p) => (
-              <tr key={p.id} className="hover:bg-slate-900/50">
-                <td className="px-3 py-2 text-white">{p.name}</td>
-                <td className="px-3 py-2 text-slate-300">
+              <tr key={p.id} className="hover:bg-white/50">
+                <td className="px-3 py-2 text-green-950">{p.name}</td>
+                <td className="px-3 py-2 text-slate-700">
                   {POSITION_LABEL[p.position]}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums text-slate-200">
+                <td className="px-3 py-2 text-right tabular-nums text-slate-800">
                   {p.attack}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums text-slate-200">
+                <td className="px-3 py-2 text-right tabular-nums text-slate-800">
                   {p.creativity}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums text-slate-200">
+                <td className="px-3 py-2 text-right tabular-nums text-slate-800">
                   {p.defense}
                 </td>
               </tr>

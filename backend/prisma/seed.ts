@@ -1,11 +1,14 @@
 import { PrismaClient, type PlayerPosition } from "@prisma/client";
+import { createMulberry32 } from "../src/simulation/rng";
+
+const random = createMulberry32(20261225).unit;
 
 const prisma = new PrismaClient();
 
 type Tier = 1 | 2 | 3;
 
 function roll(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+  return Math.floor(random() * (max - min + 1)) + min;
 }
 
 function statsForTier(tier: Tier): {
@@ -101,31 +104,37 @@ const TEAMS: { name: string; shortName: string; tier: Tier }[] = [
   { name: "São Paulo", shortName: "SAO", tier: 2 },
   { name: "Goiás", shortName: "GOI", tier: 3 },
   { name: "Atlético-GO", shortName: "ACG", tier: 3 },
+  { name: "Cruzeiro", shortName: "CRU", tier: 2 },
+  { name: "Atlético-MG", shortName: "CAM", tier: 1 },
+  { name: "Bahia", shortName: "BAH", tier: 2 },
+  { name: "Fortaleza", shortName: "FOR", tier: 2 },
+  { name: "Grêmio", shortName: "GRE", tier: 2 },
+  { name: "Internacional", shortName: "INT", tier: 2 },
 ];
 
 async function main() {
-  await prisma.match.deleteMany();
-  await prisma.player.deleteMany();
-  await prisma.team.deleteMany();
-
-  let nameIndex = 0;
-
-  for (const t of TEAMS) {
-    const team = await prisma.team.create({
-      data: { name: t.name, shortName: t.shortName },
-    });
-
-    const players = ROSTER_LAYOUT.map((position, i) => ({
-      teamId: team.id,
-      name: randomName(nameIndex++),
-      position,
-      ...statsForTier(t.tier),
-    }));
-
-    await prisma.player.createMany({ data: players });
-  }
-
-  console.log(`Seed: ${TEAMS.length} clubes e ${ROSTER_LAYOUT.length} jogadores por clube.`);
+  // Gera sempre os mesmos dados iniciais; nunca apaga histórico ou elencos.
+  await prisma.$transaction(async (tx) => {
+    let nameIndex = 0;
+    for (const t of TEAMS) {
+      const team = await tx.team.upsert({
+        where: { shortName: t.shortName },
+        create: { name: t.name, shortName: t.shortName },
+        update: {},
+        include: { _count: { select: { players: true } } },
+      });
+      const players = ROSTER_LAYOUT.map(position => ({
+        teamId: team.id,
+        name: randomName(nameIndex++),
+        position,
+        ...statsForTier(t.tier),
+      }));
+      if (team._count.players === 0) {
+        await tx.player.createMany({ data: players });
+      }
+    }
+  });
+  console.log("Seed concluído. Dados e partidas existentes preservados.");
 }
 
 main()

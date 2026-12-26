@@ -4,9 +4,23 @@ Este documento registra a análise pré-implementação, decisões de arquitetur
 
 ---
 
+## Atualização — conclusão da Sprint 1
+
+A implementação foi revisada sem alterar o escopo de amistosos:
+
+- Motor versão 2: atributos normalizados, seleção automática determinística em 4-3-3, onze titulares válidos e lambdas calibradas pela diferença entre ataque e defesa.
+- Seed criptográfica escolhida apenas pelo servidor; o request não aceita seed externa.
+- Novas partidas armazenam a versão do motor e os atributos/IDs/nomes dos titulares em JSON. O algoritmo da versão deve ser preservado para replays futuros. Partidas anteriores permanecem legíveis sem snapshot.
+- Seed inicial determinístico e não destrutivo; cria clubes ausentes e preenche elencos vazios.
+- Constraints de faixa de atributos, gols não negativos, clubes distintos e sigla única. Dados antigos inválidos precisam ser corrigidos antes da migração, sem exclusão automática.
+- Histórico paginado por `limit` e `offset`, ordenado por data e ID, com total de registros. Detalhe disponível em `GET /api/matches/:id`.
+- Testes unitários e de integração e CI com PostgreSQL. Builds e testes unitários validados localmente. Autenticação e modo carreira permanecem no backlog.
+
+As seções seguintes registram a arquitetura original; os detalhes do motor, seed e API atualizados acima prevalecem.
+
 ## 1. Análise dos requisitos
 
-**Escopo da sprint:** listar clubes, ver elenco, escolher dois clubes, simular partida, exibir resultado e persistir histórico. **Fora de escopo:** campeonatos, tabela, mercado, evolução, finanças, notícias, temporadas, multiplayer.
+**Escopo da sprint:** listar clubes, ver elenco, escolher dois clubes, selecionar titulares automaticamente, simular partida, exibir resultado e persistir histórico. **Fora de escopo:** campeonatos, tabela, mercado, evolução, finanças, notícias, temporadas, multiplayer.
 
 **Implicações técnicas:**
 
@@ -148,7 +162,7 @@ sequenceDiagram
 1. **Força do clube** derivada do elenco: médias dos atributos dos jogadores, com pesos por posição (goleiro pesa mais na “defesa esperada”; atacantes pesam mais no “ataque esperado”).
 2. **Modelo de gols:** duas taxas (λ_casa, λ_visitante) calculadas a partir das forças ofensivas/defensivas relativas, **vantagem mandante** (~8% nos λ), e **ruído** via amostragem uniforme em faixa estreita para diversão sem loteria extrema.
 3. **Gols discretos:** distribuição de **Poisson** por lado (independente condicionada aos λ), com teto suave (clamp alto, ex.: 12) só para evitar outliers absurdos em bugs.
-4. **Aleatoriedade controlada:** PRNG **Mulberry32** com seed 32-bit gravada em `matches.rngSeed`; se o cliente não enviar seed, o servidor gera uma aleatória.
+4. **Aleatoriedade controlada:** PRNG **Mulberry32** com seed 32-bit gravada em `matches.rngSeed`; o servidor gera a seed aleatória; o cliente não pode informá-la.
 
 **Por quê não só “overall” do clube?** Mantém elenco relevante na simulação e prepara evolução de jogador e táticas sem mudar o contrato da API de partida.
 
@@ -167,7 +181,7 @@ sequenceDiagram
 | Multiplayer | Simulação só no servidor; seed audível |
 | Schema inchado | Enums e nomes estáveis; migrações Prisma |
 
-**Sugestões não implementadas (backlog):** testes unitários do engine com tabela dourada de seeds; endpoint `GET /api/matches/:id`; paginação no histórico; OpenAPI publicada.
+**Backlog:** OpenAPI publicada, autenticação e autorização, carreira isolada e escalação manual.
 
 ---
 
@@ -179,8 +193,8 @@ sequenceDiagram
 | `GET` | `/api/teams` | Lista clubes |
 | `GET` | `/api/teams/:id` | Detalhe do clube |
 | `GET` | `/api/teams/:id/players` | Jogadores do clube |
-| `POST` | `/api/matches/simulate` | Corpo: `{ homeTeamId, awayTeamId, seed? }` |
-| `GET` | `/api/matches` | Histórico (últimos 100) |
+| `POST` | `/api/matches/simulate` | Corpo: `{ homeTeamId, awayTeamId }` |
+| `GET` | `/api/matches` | Histórico paginado (até 100 por página) |
 
 ---
 

@@ -27,12 +27,12 @@ export function ClubsPage() {
   }, []);
 
   if (loading) {
-    return <p className="text-slate-400">Carregando clubes…</p>;
+    return <p className="text-slate-600">Carregando clubes…</p>;
   }
 
   if (error) {
     return (
-      <div className="rounded-md border border-red-900 bg-red-950/40 p-4 text-red-200">
+      <div className="rounded-sm border border-red-900 bg-red-50/40 p-4 text-red-800">
         {error}
       </div>
     );
@@ -41,25 +41,25 @@ export function ClubsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-semibold text-white">Clubes</h2>
-        <p className="text-sm text-slate-400">
+        <h2 className="text-xl font-semibold text-green-950">Clubes</h2>
+        <p className="text-sm text-slate-600">
           Selecione um clube para ver o elenco fictício usado na simulação.
         </p>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="panel divide-y divide-gray-200">
         {teams.map((t) => (
           <li key={t.id}>
             <Link
               to={`/clubes/${t.id}`}
-              className="block rounded-lg border border-slate-800 bg-slate-900/60 p-4 transition hover:border-emerald-700 hover:bg-slate-900"
+              className="flex items-center justify-between gap-4 px-3 py-2 hover:bg-green-50"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-white">{t.name}</span>
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
+              <div className="flex items-center gap-3">
+                <span className="font-medium text-green-950">{t.name}</span>
+                <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-slate-700">
                   {t.shortName}
                 </span>
               </div>
-              <p className="mt-1 text-sm text-slate-400">
+              <p className="text-sm text-slate-600">
                 {t._count.players} jogadores
               </p>
             </Link>

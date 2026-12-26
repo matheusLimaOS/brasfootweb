@@ -10,6 +10,11 @@ router.get("/", async (req, res, next) => {
       res.status(400).json({ error: "Missing teamId" });
       return;
     }
+    const team = await prisma.team.findUnique({ where: { id: teamId }, select: { id: true } });
+    if (!team) {
+      res.status(404).json({ error: "Clube não encontrado." });
+      return;
+    }
     const players = await prisma.player.findMany({
       where: { teamId },
       orderBy: [{ position: "asc" }, { name: "asc" }],

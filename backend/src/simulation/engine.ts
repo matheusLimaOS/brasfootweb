@@ -8,6 +8,33 @@ export type SquadPlayer = {
   position: PlayerPosition;
 };
 
+export const FORMATIONS = {
+  "4-3-3": { GOALKEEPER: 1, DEFENDER: 4, MIDFIELDER: 3, FORWARD: 3 },
+  "4-4-2": { GOALKEEPER: 1, DEFENDER: 4, MIDFIELDER: 4, FORWARD: 2 },
+  "3-5-2": { GOALKEEPER: 1, DEFENDER: 3, MIDFIELDER: 5, FORWARD: 2 },
+} as const;
+export type Formation = keyof typeof FORMATIONS;
+export type PlayingStyle = "balanced" | "attack" | "defense";
+export const FORMATION: Readonly<Record<PlayerPosition, number>> = {
+  GOALKEEPER: 1,
+  DEFENDER: 4,
+  MIDFIELDER: 3,
+  FORWARD: 3,
+};
+
+export function validPlayer(p: SquadPlayer): boolean {
+  return Object.hasOwn(FORMATION, p.position) &&
+    [p.attack, p.creativity, p.defense].every(n => Number.isInteger(n) && n >= 1 && n <= 99);
+}
+
+export function validateLineup(players: SquadPlayer[], formation: Formation = "4-3-3"): void {
+  if (players.length !== 11 || !players.every(validPlayer) ||
+    Object.entries(FORMATIONS[formation]).some(([position, count]) =>
+      players.filter(p => p.position === position).length !== count)) {
+    throw new Error("Escalação inválida: são necessários 11 titulares na formação escolhida.");
+  }
+}
+
 const POSITION_WEIGHTS: Record<
   PlayerPosition,
   { offense: number; defense: number }
@@ -22,12 +49,12 @@ function clampAttr(n: number): number {
   return Math.min(99, Math.max(1, Math.round(n)));
 }
 
-function squadRatings(players: SquadPlayer[]): {
+export function squadRatings(players: SquadPlayer[]): {
   offense: number;
   defense: number;
 } {
   if (players.length === 0) {
-    return { offense: 50, defense: 50 };
+    throw new Error("Elenco vazio");
   }
 
   let offW = 0;
@@ -37,8 +64,8 @@ function squadRatings(players: SquadPlayer[]): {
 
   for (const p of players) {
     const w = POSITION_WEIGHTS[p.position];
-    const rawOff = p.attack + p.creativity * 0.55;
-    const rawDef = p.defense + p.creativity * 0.35;
+    const rawOff = (p.attack + p.creativity * 0.55) / 1.55;
+    const rawDef = (p.defense + p.creativity * 0.35) / 1.35;
     offW += rawOff * w.offense;
     defW += rawDef * w.defense;
     wOff += w.offense;
@@ -53,7 +80,8 @@ function squadRatings(players: SquadPlayer[]): {
 
 /** Knuth / classic algorithm for Poisson; lambda pode ser fracionário. */
 export function samplePoisson(lambda: number, randomUnit: () => number): number {
-  if (lambda <= 0) return 0;
+  if (!Number.isFinite(lambda) || lambda < 0) throw new Error("Lambda inválido");
+  if (lambda === 0) return 0;
   const L = Math.exp(-lambda);
   let k = 0;
   let p = 1;
@@ -61,7 +89,7 @@ export function samplePoisson(lambda: number, randomUnit: () => number): number 
     k += 1;
     p *= randomUnit();
   }
-  return k - 1;
+  return Math.max(0, k - 1);
 }
 
 export type SimulateMatchInput = {
@@ -69,6 +97,10 @@ export type SimulateMatchInput = {
   awayPlayers: SquadPlayer[];
   /** Seed 32-bit não zero — definida pelo chamador para reprodutibilidade. */
   seed: number;
+  homeFormation?: Formation;
+  awayFormation?: Formation;
+  homeStyle?: PlayingStyle;
+  awayStyle?: PlayingStyle;
 };
 
 export type SimulateMatchResult = {
@@ -77,6 +109,7 @@ export type SimulateMatchResult = {
   rngSeed: number;
 };
 
+export const ENGINE_VERSION = "2";
 const MAX_GOALS = 12;
 const HOME_ADVANTAGE = 1.08;
 
@@ -85,16 +118,19 @@ const HOME_ADVANTAGE = 1.08;
  * com vantagem de casa e ruído leve para variar placares sem explodir variância.
  */
 export function simulateMatch(input: SimulateMatchInput): SimulateMatchResult {
+  validateLineup(input.homePlayers, input.homeFormation);
+  validateLineup(input.awayPlayers, input.awayFormation);
   const rngSeed = input.seed >>> 0;
   const { unit } = createMulberry32(rngSeed === 0 ? 1 : rngSeed);
 
   const home = squadRatings(input.homePlayers);
   const away = squadRatings(input.awayPlayers);
 
-  const offH = home.offense / 100;
-  const defA = away.defense / 100;
-  const offA = away.offense / 100;
-  const defH = home.defense / 100;
+  const bias = (style: PlayingStyle | undefined) => style === "attack" ? 0.06 : style === "defense" ? -0.06 : 0;
+  const offH = home.offense / 100 + bias(input.homeStyle);
+  const defA = away.defense / 100 - bias(input.awayStyle);
+  const offA = away.offense / 100 + bias(input.awayStyle);
+  const defH = home.defense / 100 - bias(input.homeStyle);
 
   const noiseH = 0.88 + unit() * 0.24;
   const noiseA = 0.88 + unit() * 0.24;
@@ -103,11 +139,11 @@ export function simulateMatch(input: SimulateMatchInput): SimulateMatchResult {
   const lambdaHome =
     base *
     HOME_ADVANTAGE *
-    ((0.35 + offH * 2.2) / (0.55 + defA * 1.85)) *
+    Math.exp(2.4 * (offH - defA)) *
     noiseH;
   const lambdaAway =
     base *
-    ((0.35 + offA * 2.2) / (0.55 + defH * 1.85)) *
+    Math.exp(2.4 * (offA - defH)) *
     noiseA;
 
   const homeGoals = Math.min(MAX_GOALS, samplePoisson(lambdaHome, unit));

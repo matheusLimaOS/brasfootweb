@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MatchReplay } from "../components/MatchReplay";
 import { Link } from "react-router-dom";
 import { getTeams, simulateMatch } from "../api/client";
 import type { MatchRow, TeamSummary } from "../types/models";
@@ -59,32 +60,32 @@ export function SimulatePage() {
   }
 
   if (bootLoading) {
-    return <p className="text-slate-400">Carregando clubes…</p>;
+    return <p className="text-slate-600">Carregando clubes…</p>;
   }
 
   if (error && teams.length === 0) {
     return (
-      <div className="rounded-md border border-red-900 bg-red-950/40 p-4 text-red-200">
+      <div className="rounded-sm border border-red-900 bg-red-50/40 p-4 text-red-800">
         {error}
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-semibold text-white">Simular partida</h2>
-        <p className="text-sm text-slate-400">
-          Escolha mandante e visitante. O resultado é calculado no servidor e
-          salvo no histórico.
+        <h2 className="text-xl font-semibold text-green-950">Simular partida</h2>
+        <p className="text-sm text-slate-600">
+          Escolha os clubes para disputar um amistoso. Escalação automática em 4-3-3.
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="space-y-1 text-sm">
-          <span className="text-slate-300">Mandante</span>
+          <span className="text-slate-700">Mandante</span>
           <select
-            className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-white"
+            className="w-full rounded-sm border border-gray-400 bg-white px-3 py-2 text-green-950"
+            disabled={loading}
             value={homeId}
             onChange={(e) => setHomeId(e.target.value)}
           >
@@ -96,9 +97,10 @@ export function SimulatePage() {
           </select>
         </label>
         <label className="space-y-1 text-sm">
-          <span className="text-slate-300">Visitante</span>
+          <span className="text-slate-700">Visitante</span>
           <select
-            className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-white"
+            className="w-full rounded-sm border border-gray-400 bg-white px-3 py-2 text-green-950"
+            disabled={loading}
             value={awayId}
             onChange={(e) => setAwayId(e.target.value)}
           >
@@ -115,37 +117,56 @@ export function SimulatePage() {
         <button
           type="button"
           onClick={onSimulate}
-          disabled={loading || teams.length < 2}
-          className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={loading || teams.length < 2 || homeId === awayId}
+          className="rounded-sm bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? "Simulando…" : "Simular"}
         </button>
         <Link
           to="/historico"
-          className="rounded-md border border-slate-700 px-4 py-2 text-sm text-slate-200 hover:bg-slate-900"
+          className="rounded-sm border border-gray-400 px-4 py-2 text-sm text-slate-800 hover:bg-white"
         >
           Ver histórico
         </Link>
       </div>
 
       {error && (
-        <div className="rounded-md border border-amber-900 bg-amber-950/30 p-3 text-sm text-amber-100">
+        <div className="rounded-sm border border-amber-900 bg-amber-50/30 p-3 text-sm text-amber-900">
           {error}
         </div>
       )}
 
+      {result && <MatchReplay key={result.id} matchId={result.id} home={result.homeTeam.name} away={result.awayTeam.name} homeGoals={result.homeGoals} awayGoals={result.awayGoals}/>}
       {result && (
-        <div className="rounded-lg border border-emerald-900/60 bg-emerald-950/20 p-4">
-          <p className="text-sm text-emerald-200/90">Resultado</p>
-          <p className="mt-2 text-2xl font-bold text-white">
+        <div className="rounded-sm border border-emerald-900/60 bg-green-50/20 p-4">
+          <p className="text-sm text-green-800/90">Resultado</p>
+          <p className="mt-2 text-2xl font-bold text-green-950">
             {result.homeTeam.name}{" "}
-            <span className="text-emerald-400">{result.homeGoals}</span>
-            <span className="mx-2 text-slate-500">×</span>
-            <span className="text-emerald-400">{result.awayGoals}</span>{" "}
+            <span className="text-green-800">{result.homeGoals}</span>
+            <span className="mx-2 text-slate-600">×</span>
+            <span className="text-green-800">{result.awayGoals}</span>{" "}
             {result.awayTeam.name}
           </p>
-          <p className="mt-2 text-xs text-slate-500">
-            Seed PRNG: {result.rngSeed} · ID da partida: {result.id}
+          {result.simulationInput && (
+            <details className="mt-4 text-sm text-slate-700">
+              <summary className="cursor-pointer font-medium">Titulares · {result.simulationInput.formation}</summary>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                {[
+                  { name: result.homeTeam.name, players: result.simulationInput.homePlayers },
+                  { name: result.awayTeam.name, players: result.simulationInput.awayPlayers },
+                ].map(team => (
+                  <div key={team.name}>
+                    <h3 className="mb-2 font-medium text-green-950">{team.name}</h3>
+                    <ul className="space-y-1">
+                      {team.players.map(player => <li key={player.id}>{player.name}</li>)}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+          <p className="mt-2 text-xs text-slate-600">
+            Motor {result.engineVersion ?? "legado"} · ID da partida: {result.id}
           </p>
         </div>
       )}

@@ -9,7 +9,9 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "test": "node --import tsx --test tests/engine.test.ts tests/league.test.ts tests/development.test.ts tests/live.test.ts tests/competitions.test.ts tests/seasons.test.ts",
+    "test:integration": "node --import tsx --test tests/api.test.ts tests/career.api.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.8.2",
@@ -27,6 +29,6 @@
     "typescript": "^5.8.3"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "node --import tsx prisma/seed.ts"
   }
 }
